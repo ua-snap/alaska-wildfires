@@ -115,7 +115,7 @@ test("Active wildfires layer", async ({ page }) => {
     .toBeGreaterThan(0);
 
   let legend = page.locator(".legend--item:has(table.active-fires)");
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   let src = await legend
     .locator('a:text-is("data services")')
@@ -123,7 +123,7 @@ test("Active wildfires layer", async ({ page }) => {
   expect(src).toContain("https://fire.ak.blm.gov/predsvcs/maps.php");
 
   // Test disabling of wildfires layer.
-  await page.click("#fires a");
+  await page.click("#fires [role='button']");
   await expect(
     page.locator(".leaflet-container .leaflet-marker-icon")
   ).toHaveCount(0);
@@ -134,9 +134,9 @@ test("Hotspots layer", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1078 });
 
   // Disable current wildfires layer.
-  await page.click("#fires a");
+  await page.click("#fires [role='button']");
 
-  await page.click("#viirs a");
+  await page.click("#viirs [role='button']");
 
   await expect(
     page.locator(".leaflet-container .leaflet-heatmap-layer")
@@ -145,7 +145,7 @@ test("Hotspots layer", async ({ page }) => {
   let legend = page.locator(
     '.legend--item:has(h4:text-is("Hotspots, last 48 hours"))'
   );
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   let src = await legend.locator("img").last().getAttribute("src");
   expect(src).toContain("hotspot-legend");
@@ -171,9 +171,9 @@ test("Lightning strikes layer", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1078 });
 
   // Disable current wildfires layer.
-  await page.click("#fires a");
+  await page.click("#fires [role='button']");
 
-  await page.click("#lightning_strikes a");
+  await page.click("#lightning_strikes [role='button']");
 
   // Check that the most recently added map tiles contain "lightning_strikes" in the URL of their src attribute.
   let src = await page
@@ -183,7 +183,7 @@ test("Lightning strikes layer", async ({ page }) => {
   expect(src).toContain("lightning_strikes");
 
   let legend = page.locator(".legend--item:has(table.lightning)");
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   src = await legend.locator('a:text-is("data services")').getAttribute("href");
   expect(src).toContain("https://fire.ak.blm.gov/predsvcs/maps.php");
@@ -194,9 +194,9 @@ test("Fire danger layer", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1078 });
 
   // Disable current wildfires layer.
-  await page.click("#fires a");
+  await page.click("#fires [role='button']");
 
-  await page.click("#spruceadj_3338 a");
+  await page.click("#spruceadj_3338 [role='button']");
 
   // Check that the most recently added map tiles contain "spruceadj_3338" in the URL of their src attribute.
   let src = await page
@@ -206,7 +206,7 @@ test("Fire danger layer", async ({ page }) => {
   expect(src).toContain("spruceadj_3338");
 
   let legend = page.locator(".legend--item:has(table.smokey-bear)");
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   src = await legend
     .locator(
@@ -220,14 +220,14 @@ test("Current smoke plumes", async ({ page }) => {
   await page.goto(url);
   await page.setViewportSize({ width: 1728, height: 1078 });
 
-  await page.click("#viirs_adp a");
+  await page.click("#viirs_adp [role='button']");
   let tiles = page.locator(".leaflet-container .leaflet-layer img");
   let expectedWmsLayers = ["viirs_adp"];
   let allLayersFound = await checkForLayers(tiles, expectedWmsLayers);
   expect(allLayersFound).toBe(true);
 
   let legend = page.locator(".legend--item:has(table.viirs-adp)").nth(0);
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   let src = await legend
     .locator('a:text-is("VIIRS Aerosol Detection Product")')
@@ -251,9 +251,9 @@ test("Current air quality", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1078 });
 
   // Disable current wildfires layer.
-  await page.click("#fires a");
+  await page.click("#fires [role='button']");
 
-  await page.click("#purple_air a");
+  await page.click("#purple_air [role='button']");
   await expect
     .poll(() =>
       page.locator(".leaflet-container .leaflet-marker-icon.aqi").count()
@@ -261,7 +261,7 @@ test("Current air quality", async ({ page }) => {
     .toBeGreaterThan(10);
 
   let legend = page.locator(".legend--item:has(table.aqi-forecast)").nth(0);
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   let src = await legend
     .locator('a:text-is("Air Quality Index (AQI)")')
@@ -288,9 +288,9 @@ test("6-hour air quality forecast layer", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1078 });
 
   // Disable current wildfires layer.
-  await page.click("#fires a");
+  await page.click("#fires [role='button']");
 
-  await page.click("#aqi_forecast_6_hrs a");
+  await page.click("#aqi_forecast_6_hrs [role='button']");
 
   await page.waitForTimeout(3000);
 
@@ -302,7 +302,7 @@ test("6-hour air quality forecast layer", async ({ page }) => {
   expect(src).toContain("aqi_forecast_6_hrs");
 
   let legend = page.locator(".legend--item:has(table.aqi-forecast)").nth(1);
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   src = await legend
     .locator('a:text-is("Read more here")')
@@ -326,9 +326,9 @@ test("12-hour air quality forecast layer", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1078 });
 
   // Disable current wildfires layer.
-  await page.click("#fires a");
+  await page.click("#fires [role='button']");
 
-  await page.click("#aqi_forecast_12_hrs a");
+  await page.click("#aqi_forecast_12_hrs [role='button']");
 
   // Check that the most recently added map tiles contain "aqi_forecast_12_hrs" in the URL of their src attribute.
   let src = await page
@@ -338,7 +338,7 @@ test("12-hour air quality forecast layer", async ({ page }) => {
   expect(src).toContain("aqi_forecast_12_hrs");
 
   let legend = page.locator(".legend--item:has(table.aqi-forecast)").nth(2);
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   src = await legend
     .locator('a:text-is("Read more here")')
@@ -362,9 +362,9 @@ test("24-hour air quality forecast layer", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1078 });
 
   // Disable current wildfires layer.
-  await page.click("#fires a");
+  await page.click("#fires [role='button']");
 
-  await page.click("#aqi_forecast_24_hrs a");
+  await page.click("#aqi_forecast_24_hrs [role='button']");
 
   // Check that the most recently added map tiles contain "aqi_forecast_24_hrs" in the URL of their src attribute.
   let src = await page
@@ -374,7 +374,7 @@ test("24-hour air quality forecast layer", async ({ page }) => {
   expect(src).toContain("aqi_forecast_24_hrs");
 
   let legend = page.locator(".legend--item:has(table.aqi-forecast)").nth(3);
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   src = await legend
     .locator('a:text-is("Read more here")')
@@ -398,9 +398,9 @@ test("48-hour air quality forecast layer", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1078 });
 
   // Disable current wildfires layer.
-  await page.click("#fires a");
+  await page.click("#fires [role='button']");
 
-  await page.click("#aqi_forecast_48_hrs a");
+  await page.click("#aqi_forecast_48_hrs [role='button']");
 
   // Check that the most recently added map tiles contain "aqi_forecast_48_hrs" in the URL of their src attribute.
   let src = await page
@@ -410,7 +410,7 @@ test("48-hour air quality forecast layer", async ({ page }) => {
   expect(src).toContain("aqi_forecast_48_hrs");
 
   let legend = page.locator(".legend--item:has(table.aqi-forecast)").nth(4);
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   src = await legend
     .locator('a:text-is("Read more here")')
@@ -434,9 +434,9 @@ test("Land cover types", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1078 });
 
   // Disable current wildfires layer.
-  await page.click("#fires a");
+  await page.click("#fires [role='button']");
 
-  await page.click("#alaska_landcover_2015 a");
+  await page.click("#alaska_landcover_2015 [role='button']");
 
   // Check that the most recently added map tiles contain "wildfires" in the URL of their src attribute.
   let src = await page
@@ -446,7 +446,7 @@ test("Land cover types", async ({ page }) => {
   expect(src).toContain("alaska_landcover_2015");
 
   let legend = page.locator(".legend--item:has(table.alaska-landcover-2015)");
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   src = await legend
     .locator('a:text-is("North American Land Change Monitoring System, 2015")')
@@ -461,9 +461,9 @@ test("Historical lightning strikes", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1078 });
 
   // Disable current wildfires layer.
-  await page.click("#fires a");
+  await page.click("#fires [role='button']");
 
-  await page.click("#gridded_lightning a");
+  await page.click("#gridded_lightning [role='button']");
 
   // Check that the most recently added map tiles contain "lightning-monthly-climatology" in the URL of their src attribute.
   // Also check that the layer loaded is for the month of May.
@@ -487,7 +487,7 @@ test("Historical lightning strikes", async ({ page }) => {
   expect(src).toContain("2015-8-01");
 
   let legend = page.locator(".legend--item:has(table.lightning-climatology)");
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   src = await legend
     .locator('a:text-is("this academic paper")')
@@ -509,9 +509,9 @@ test("Historical fire perimeters", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1078 });
 
   // Disable current wildfires layer.
-  await page.click("#fires a");
+  await page.click("#fires [role='button']");
 
-  await page.click("#historical_fire_perimeters a");
+  await page.click("#historical_fire_perimeters [role='button']");
 
   // Check that the most recently added map tiles contain "lightning-monthly-climatology" in the URL of their src attribute.
   let src = await page
@@ -523,7 +523,7 @@ test("Historical fire perimeters", async ({ page }) => {
   let legend = page.locator(
     ".legend--item:has(table.historical-fire-perimeters)"
   );
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   src = await legend.locator('a:text-is("data services")').getAttribute("href");
   expect(src).toContain("https://fire.ak.blm.gov/predsvcs/maps.php");
@@ -534,10 +534,10 @@ test("Historical modeled flammability", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1078 });
 
   // Disable current wildfires layer.
-  await page.click("#fires a");
+  await page.click("#fires [role='button']");
 
   await page.click(
-    "#alfresco_relative_flammability_cru_ts40_historical_1950_2008_iem a"
+    "#alfresco_relative_flammability_cru_ts40_historical_1950_2008_iem [role='button']"
   );
 
   // Check that the most recently added map tiles contain expected substrings in the URL of their src attribute.
@@ -551,7 +551,7 @@ test("Historical modeled flammability", async ({ page }) => {
   let legend = page.locator(
     '.legend--item:has(h4:text-is("Historical modeled flammability"))'
   );
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   src = await legend
     .locator('a:text-is("can be downloaded here")')
@@ -566,10 +566,10 @@ test("Projected flammability", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1078 });
 
   // Disable current wildfires layer.
-  await page.click("#fires a");
+  await page.click("#fires [role='button']");
 
   await page.click(
-    "#alfresco_relative_flammability_NCAR-CCSM4_rcp85_2070_2099 a"
+    "#alfresco_relative_flammability_NCAR-CCSM4_rcp85_2070_2099 [role='button']"
   );
 
   // Check that the most recently added map tiles contain expected substrings in the URL of their src attribute.
@@ -583,7 +583,7 @@ test("Projected flammability", async ({ page }) => {
   let legend = page.locator(
     '.legend--item:has(h4:text-is("Projected flammability"))'
   );
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   src = await legend
     .locator('a:text-is("can be downloaded here")')
@@ -598,12 +598,12 @@ test("Boundary layers", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1078 });
 
   // Disable current wildfires layer.
-  await page.click("#fires a");
+  await page.click("#fires [role='button']");
 
   let src;
 
   // Check that the most recently added map tiles contain "all_gmus" in the URL of their src attribute.
-  await page.click("#gmu a");
+  await page.click("#gmu [role='button']");
   src = await page
     .locator(".leaflet-container .leaflet-layer img")
     .last()
@@ -611,7 +611,7 @@ test("Boundary layers", async ({ page }) => {
   expect(src).toContain("all_gmus");
 
   // Check that the most recently added map tiles contain "all_fire_zones" in the URL of their src attribute.
-  await page.click("#fire_zones a");
+  await page.click("#fire_zones [role='button']");
   src = await page
     .locator(".leaflet-container .leaflet-layer img")
     .last()
@@ -761,13 +761,13 @@ test("Permalinks", async ({ page }) => {
     .poll(() => page.locator(".leaflet-container .leaflet-marker-icon").count())
     .toBeGreaterThan(0);
   legend = page.locator(".legend--item:has(table.active-fires)");
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   // Check hotspots layer.
   legend = page.locator(
     '.legend--item:has(h4:text-is("Hotspots, last 48 hours"))'
   );
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   // Check fire danger ratings and lightning strikes layers.
   let tiles = page.locator(".leaflet-container .leaflet-layer img");
@@ -776,8 +776,8 @@ test("Permalinks", async ({ page }) => {
   expect(allLayersFound).toBe(true);
 
   legend = page.locator(".legend--item:has(table.lightning)");
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 
   legend = page.locator(".legend--item:has(table.smokey-bear)");
-  expect(legend).toBeVisible();
+  await expect(legend).toBeVisible();
 });
