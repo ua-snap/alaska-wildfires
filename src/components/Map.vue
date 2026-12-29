@@ -177,10 +177,23 @@ export default {
         ? process.env.VUE_APP_RASDAMAN_URL
         : geoserverWmsUrl;
 
-      this.$options.leaflet.layers[layer.id] = this.$L.tileLayer.wms(
-        wmsServer,
-        layerConfiguration
-      );
+      const tiles = this.$L.tileLayer.wms(wmsServer, layerConfiguration);
+      this.$options.leaflet.layers[layer.id] = tiles;
+
+      // One successful tile must not clear a warning for a different tile.
+      const failed = new Set();
+      tiles.on("tileerror", ({ tile }) => {
+        failed.add(tile);
+        if (failed.size === 1) this.$emit("tile-error", layer.id, true);
+      });
+      tiles.on("tileload tileunload", ({ tile }) => {
+        if (failed.delete(tile) && !failed.size) {
+          this.$emit("tile-error", layer.id, false);
+        }
+      });
+    },
+    redrawLayer(id) {
+      this.$options.leaflet.layers[id].redraw();
     },
     // Triggered when a configurable layer has changed, and
     // when setting up the map.  Defines the WMS properties for the layer.
