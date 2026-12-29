@@ -5,7 +5,36 @@
         <layer-list></layer-list>
       </div>
       <div class="column">
+        <div
+          v-if="unavailableLayers.length"
+          class="notification is-warning is-light"
+          role="status"
+        >
+          <p><strong>Some map data could not be loaded.</strong></p>
+          <ul>
+            <li
+              v-for="layer in unavailableLayers"
+              :key="layer.id"
+              class="is-flex is-align-items-center is-justify-content-space-between mt-2"
+            >
+              <span>
+                {{ layerLabel(layer) }}
+                <span v-if="!layer.local">(missing map tiles)</span>
+              </span>
+              <button
+                type="button"
+                class="button ml-3"
+                :aria-label="'Retry ' + layerLabel(layer)"
+                :disabled="!!layerRequests[layer.id]"
+                @click="retryLayer(layer)"
+              >
+                Retry
+              </button>
+            </li>
+          </ul>
+        </div>
         <mv-map
+          @tile-error="setLayerError"
           ref="map"
           :base-layer-options="baseLayerOptions"
           :base-layer="baseLayer"
@@ -60,6 +89,7 @@ Vue.prototype.$axios.interceptors.response.use(
     return response;
   },
   function (error) {
+    store.commit("decrementPendingHttpRequest");
     return Promise.reject(error);
   }
 );
@@ -71,6 +101,12 @@ import LayerList from "./LayerList";
 // Leaflet objects, keep these outside of the
 // scope of the Vue component for performance
 // reasons
+const localSources = {
+  fires: ["fire_points", "fire_polygons"],
+  viirs: ["viirs_hotspots"],
+  purple_air: ["purple_air_dec"],
+};
+
 var firePolygons;
 var fireMarkers;
 var fireLayerGroup;
@@ -182,6 +218,11 @@ export default {
         purple_air: purpleAirLayerGroup,
       };
     },
+    unavailableLayers() {
+      return this.$store.state.layers.filter(
+        (layer) => layer.visible && this.layerErrors[layer.id]
+      );
+    },
     reloadLocalLayers() {
       return this.$store.state.reloadLocalLayers;
     },
@@ -191,6 +232,8 @@ export default {
       active_fire_color: "#fc8d05",
       inactive_fire_color: "#22535b",
       layers: mapLayers,
+      layerErrors: {},
+      layerRequests: {},
       fireJson: null,
       viirsJson: null,
       purpleAirJson: null,
@@ -249,6 +292,9 @@ export default {
     // Remove any stray localStorage.
     localStorage.clear();
   },
+  beforeDestroy() {
+    this.layerRequests = {};
+  },
   watch: {
     reloadLocalLayers(bool) {
       if (bool) {
@@ -265,38 +311,76 @@ export default {
       return this.$moment(parseInt(t)).utcOffset(offset);
     },
 
-    loadLocalLayers() {
-      this.fetchFireData();
-      this.fetchViirsData();
-      this.fetchPurpleAirData();
+    layerLabel(layer) {
+      return [layer.subtitle, layer.title]
+        .filter(Boolean)
+        .join(" ")
+        .replace(/&rsquo;/g, "’");
     },
+    setLayerError(id, failed) {
+      this.$set(this.layerErrors, id, failed);
+    },
+    retryLayer(layer) {
+      if (layer.local) {
+        this.loadLocalLayer(layer.id);
+      } else {
+        this.$refs.map.redrawLayer(layer.id);
+      }
+    },
+    loadLocalLayers() {
+      Object.keys(localSources).forEach((id) => this.loadLocalLayer(id));
+    },
+    async loadLocalLayer(id) {
+      // A new community selection can start another request for the same layer.
+      const request = {};
+      this.$set(this.layerRequests, id, request);
+      const group = this.localLayers[id];
+      try {
+        const responses = await Promise.all(
+          localSources[id].map((name) =>
+            this.$axios.get(geoserverWfsUrl, {
+              timeout: 30000,
+              params: {
+                service: "WFS",
+                version: "1.1.0",
+                request: "GetFeature",
+                typeName: "alaska_wildfires:" + name,
+                outputFormat: "json",
+              },
+            })
+          )
+        );
+        if (this.layerRequests[id] !== request) return;
+        const data = responses.map((response) => response.data);
+        if (!data.every((item) => item && Array.isArray(item.features))) {
+          throw new Error("Expected a WFS feature collection");
+        }
 
-    fetchPurpleAirData() {
-      // Define parameters for the WFS requests
-      var params = {
-        service: "WFS",
-        version: "1.1.0",
-        request: "GetFeature",
-        typeName: "alaska_wildfires:purple_air_dec",
-        outputFormat: "json",
-      };
-
-      return new Promise((resolve) => {
-        this.$axios
-          .get(geoserverWfsUrl, { params })
-          .then((response) => {
-            if (response.data) {
-              // Process the WFS data
-              this.processPurpleAirData(response.data);
-              this.$refs.map.refreshLayers();
-              resolve();
-            }
-          })
-          .catch((error) => {
-            console.error("Error fetching WFS data:", error);
-            resolve();
-          });
-      });
+        group.clearLayers();
+        if (id === "fires") {
+          this.processFireData(data);
+        } else if (id === "viirs") {
+          this.processViirsData(data[0]);
+        } else {
+          this.processPurpleAirData(data[0]);
+        }
+        this.$refs.map.refreshLayers();
+        this.setLayerError(id, false);
+      } catch (error) {
+        if (this.layerRequests[id] !== request) return;
+        // Suppress stale features and totals, including partial fire data.
+        group.clearLayers();
+        if (id === "fires") {
+          this.$store.commit("setFireCount", 0);
+          this.$store.commit("setAcresBurned", 0);
+        }
+        this.setLayerError(id, true);
+        console.error("Error loading map layer " + id, error);
+      } finally {
+        if (this.layerRequests[id] === request) {
+          this.$delete(this.layerRequests, id);
+        }
+      }
     },
 
     convertToAKST(utcTimestamp) {
@@ -444,33 +528,6 @@ export default {
       return markers;
     },
 
-    fetchViirsData() {
-      // Define parameters for the WFS requests
-      var params = {
-        service: "WFS",
-        version: "1.1.0",
-        request: "GetFeature",
-        typeName: "alaska_wildfires:viirs_hotspots",
-        outputFormat: "json",
-      };
-
-      return new Promise((resolve) => {
-        this.$axios
-          .get(geoserverWfsUrl, { params })
-          .then((response) => {
-            if (response.data) {
-              // Process the WFS data
-              this.processViirsData(response.data);
-              this.$refs.map.refreshLayers();
-              resolve();
-            }
-          })
-          .catch((error) => {
-            console.error("Error fetching WFS data:", error);
-            resolve();
-          });
-      });
-    },
     processViirsData(data) {
       let viirsPoints = this.getViirsMarkers(data);
       viirsLayerGroup.addLayer(viirsPoints);
@@ -496,60 +553,21 @@ export default {
       });
       return heatLayer;
     },
-    fetchFireData() {
-      // Define parameters for the WFS requests
-      var pointParams = {
-        service: "WFS",
-        version: "1.1.0",
-        request: "GetFeature",
-        typeName: "alaska_wildfires:fire_points",
-        outputFormat: "json",
-      };
-
-      var polygonParams = {
-        service: "WFS",
-        version: "1.1.0",
-        request: "GetFeature",
-        typeName: "alaska_wildfires:fire_polygons",
-        outputFormat: "json",
-      };
-
-      return Promise.all([
-        this.$axios.get(geoserverWfsUrl, {
-          params: pointParams,
-        }),
-        this.$axios.get(geoserverWfsUrl, {
-          params: polygonParams,
-        }),
-      ])
-        .then((responses) => {
-          let fireCount = 0;
-          let totalAcresBurned = 0;
-
-          responses.forEach((response) => {
-            response.data.features.forEach((feature) => {
-              // Count number of features with active == "1" to count total number of active fires
-              if (feature.properties.active == "1") {
-                fireCount++;
-              }
-
-              // Sum up total acres burned
-              totalAcresBurned += parseFloat(feature.properties.acres) || 0;
-            });
-          });
-          totalAcresBurned = Math.round(totalAcresBurned);
-
-          this.$store.commit("setFireCount", fireCount);
-          this.$store.commit("setAcresBurned", totalAcresBurned);
-
-          // Process the WFS data for fire points and polygons
-          this.processFirePointData(responses[0].data);
-          this.processFirePolygonData(responses[1].data);
-          this.$refs.map.refreshLayers();
-        })
-        .catch((error) => {
-          console.error("Error fetching WFS data:", error);
+    processFireData(data) {
+      let fireCount = 0;
+      let totalAcresBurned = 0;
+      data.forEach((collection) => {
+        collection.features.forEach((feature) => {
+          if (feature.properties.active == "1") {
+            fireCount++;
+          }
+          totalAcresBurned += parseFloat(feature.properties.acres) || 0;
         });
+      });
+      this.processFirePointData(data[0]);
+      this.processFirePolygonData(data[1]);
+      this.$store.commit("setFireCount", fireCount);
+      this.$store.commit("setAcresBurned", Math.round(totalAcresBurned));
     },
     processFirePointData(data) {
       fireMarkers = this.getGeoJsonLayer(data);
